@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>求弓形面積與周長</title>
+    <!-- 網頁 icon -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔢</text></svg>">
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Tone.js 音效庫 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <!-- 引入指定的字型 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* 設定全頁字型與基本樣式 */
+        body {
+            font-family: "Chiron GoRound TC", sans-serif;
+            font-weight: 400;
+        }
+        /* 螢光筆效果 */
+        .highlight {
+            background: linear-gradient(to top, #fef08a 60%, transparent 60%);
+            padding: 0 0.2rem;
+            font-weight: 600;
+        }
+        /* 步驟容器的過渡效果 */
+        .step-container {
+            transition: all 0.5s ease-in-out;
+        }
+        /* 鎖定狀態的樣式 */
+        .step-locked {
+            opacity: 0.4;
+            pointer-events: none;
+            background-color: #f3f4f6;
+        }
+        .step-completed {
+            background-color: #f0fdf4;
+            border-color: #bbf7d0;
+        }
+        /* 回饋訊息的樣式 */
+        .feedback-message {
+            transition: opacity 0.3s;
+            padding: 0.75rem 1.25rem;
+            border-radius: 0.5rem;
+            font-weight: 500;
+            border: 1px solid transparent;
+            display: inline-block;
+        }
+        .feedback-correct {
+            background-color: #d1fae5;
+            color: #065f46;
+            border-color: #6ee7b7;
+        }
+        .feedback-incorrect {
+            background-color: #fee2e2;
+            color: #991b1b;
+            border-color: #fca5a5;
+        }
+        /* 輸入框樣式 */
+        .answer-input {
+            text-align: center;
+            font-size: 1.125rem;
+            border-radius: 0.375rem;
+            border: 2px solid #d1d5db;
+            padding: 0.5rem;
+            width: 100px;
+        }
+        .answer-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
+        }
+        /* 題庫導覽按鈕 */
+        .nav-btn {
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            transition: all 0.2s;
+            border: 2px solid transparent;
+            cursor: pointer;
+        }
+        .nav-btn.active {
+            background-color: #3b82f6;
+            color: white;
+            border-color: #1d4ed8;
+        }
+        .nav-btn:not(.active) {
+            background-color: #e5e7eb;
+            color: #4b5563;
+        }
+        
+        /* 數學符號樣式 */
+        .math-symbol {
+            font-family: 'Times New Roman', Times, serif;
+            font-weight: bold;
+            font-size: 1.25em;
+            margin: 0 0.25rem;
+        }
+    </style>
+</head>
+<body class="bg-blue-50 flex items-center justify-center min-h-screen p-2 sm:p-4">
+    <div class="w-full max-w-2xl bg-white rounded-2xl shadow-lg p-4 sm:p-6 md:p-8">
+
+        <!-- 標題 -->
+        <div class="text-center mb-6">
+            <h1 id="main-title" class="text-2xl sm:text-3xl md:text-4xl font-bold text-slate-800">求弓形面積與周長</h1>
+            <p class="text-slate-500 mt-2 text-base sm:text-lg">互動式解題練習</p>
+        </div>
+
+        <!-- 題庫導覽 -->
+        <div id="question-nav" class="flex justify-center items-center flex-wrap gap-3 mb-6 border-b pb-4">
+            <!-- Nav buttons will be inserted by JS -->
+        </div>
+
+        <!-- 題目區塊 -->
+        <div class="bg-slate-100 p-4 sm:p-5 rounded-lg mb-8">
+            <div class="flex flex-col sm:flex-row justify-center items-center gap-4">
+                <!-- 弓形圖示 -->
+                <svg width="180" height="180" viewBox="0 0 120 120" class="rounded-lg flex-shrink-0">
+                    <defs>
+                        <!-- 定義一個遮罩，挖掉三角形 -->
+                        <mask id="segment-mask">
+                            <rect width="120" height="120" fill="white"/>
+                            <!-- 挖掉的三角形區域 -->
+                            <path d="M 60 60 L 60 10 L 110 60 Z" fill="black"/>
+                        </mask>
+                    </defs>
+                    <!-- 圓形底 -->
+                    <circle cx="60" cy="60" r="50" fill="none" stroke="#d1d5db" stroke-width="1.5"/>
+                    <!-- 90度扇形 (被遮罩) -->
+                    <path d="M 60 60 L 60 10 A 50 50 0 0 1 110 60 Z" fill="#a5f3fc" mask="url(#segment-mask)"/>
+                    
+                    <!-- 輔助線 (半徑與弦) -->
+                    <path d="M 60 60 L 60 10" stroke="#0891b2" stroke-width="1.5" stroke-dasharray="3 3"/>
+                    <path d="M 60 60 L 110 60" stroke="#0891b2" stroke-width="1.5" stroke-dasharray="3 3"/>
+                    <path d="M 60 10 L 110 60" stroke="#0891b2" stroke-width="1.5"/>
+                    
+                    <!-- 圓心與標示 -->
+                    <circle cx="60" cy="60" r="2.5" fill="#333"/>
+                    <text x="56" y="55" font-size="8" fill="#333" font-weight="bold">O</text>
+                    <!-- <text x="85" y="35" font-size="9" fill="#333" font-weight="bold">r = 2</text> -->
+                    <!-- <text x="35" y="35" font-size="9" fill="#333" font-weight="bold">r = 2</text> -->
+                    <text x="112" y="65" font-size="9" fill="#333" font-weight="bold">A</text>
+                    <text x="55" y="8" font-size="9" fill="#333" font-weight="bold">B</text>
+                    <!-- 90度角 -->
+                    <path d="M 70 60 L 70 50 L 60 50" fill="none" stroke="#b91c1c" stroke-width="1.5"/>
+                    <text x="72" y="55" font-size="8" fill="#b91c1c" font-weight="bold">90°</text>
+                 </svg>
+                <p id="prompt-text" class="text-slate-700 leading-relaxed text-base sm:text-lg">
+                    <!-- Question prompt will be loaded here -->
+                </p>
+            </div>
+        </div>
+
+        <!-- 步驟一：確認已知條件 (共用) -->
+        <div id="step1_common" class="step-container p-4 sm:p-5 border rounded-lg mb-6">
+            <h3 class="font-bold text-xl text-slate-700 mb-2 text-center">第 1 步：確認已知條件</h3>
+            <p class="text-base text-slate-500 mb-4 text-center">請先根據題目描述，在下方填入已知的數字。</p>
+            <div class="flex justify-center items-center flex-wrap gap-4">
+                <div class="flex items-center gap-2">
+                    <label for="s1_common_radius" class="font-semibold text-slate-600">半徑 =</label>
+                    <input id="s1_common_radius" type="number" class="answer-input">
+                    <span class="font-semibold text-slate-600">公分</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <label for="s1_common_angle" class="font-semibold text-slate-600">圓心角 ∠AOB =</label>
+                    <input id="s1_common_angle" type="number" class="answer-input">
+                    <span class="font-semibold text-slate-600">° (度)</span>
+                </div>
+            </div>
+            <div class="text-center mt-6">
+                <button id="check-s1_common-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-6 rounded-lg transition-colors text-lg">確認條件</button>
+                <div id="feedback-s1_common" class="feedback-message-container h-12 mt-2"></div>
+            </div>
+        </div>
+
+        <!-- 解題路徑 1: 求弓形面積 -->
+        <div id="solver-q1-area" class="space-y-4 step-locked" style="display: none;">
+            
+            <!-- 步驟 2：計算扇形面積 -->
+            <div id="step2_area" class="step-container p-4 sm:p-5 border rounded-lg">
+                <h3 class="font-bold text-xl text-slate-700 mb-2">第 2 步：計算扇形面積 (A)</h3>
+                <p class="text-base text-slate-500 mb-4">
+                    弓形面積 = <span class="highlight">扇形面積</span> - <span class="highlight">三角形面積</span>。<br>
+                    首先，我們計算扇形 OAB 的面積。
+                    <br>提示：扇形面積 = (圓心角 / 360°) × π × 半徑²
+                </p>
+                <div class="flex items-center justify-center flex-wrap gap-2 bg-slate-100 p-4 rounded-md">
+                    <span class="font-bold text-xl text-slate-600">扇形面積 = (</span>
+                    <input id="s2a_1" type="number" class="answer-input w-20">
+                    <span class="font-bold text-xl text-slate-600">° /</span>
+                    <input id="s2a_2" type="number" class="answer-input w-20">
+                    <span class="font-bold text-xl text-slate-600">°) × π ×</span>
+                    <input id="s2a_3" type="number" class="answer-input w-20">
+                    <span class="font-bold text-xl text-slate-600">² =</span>
+                    <input id="s2a_4" type="number" class="answer-input w-20">
+                    <span class="math-symbol text-xl text-slate-600">π</span>
+                </div>
+                <div class="text-center mt-4">
+                    <button id="check-s2_area-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-6 rounded-lg transition-colors text-lg">檢查答案</button>
+                    <div id="feedback-s2_area" class="feedback-message-container h-12 mt-2"></div>
+                </div>
+            </div>
+
+            <!-- 步驟 3：計算三角形面積 -->
+            <div id="step3_area" class="step-container p-4 sm:p-5 border rounded-lg">
+                <h3 class="font-bold text-xl text-slate-700 mb-2">第 3 步：計算三角形面積 (B)</h3>
+                <p class="text-base text-slate-500 mb-4">
+                    接著，計算直角三角形 OAB 的面積。
+                    <br>提示：三角形面積 = (底 × 高) / 2
+                </p>
+                <div class="flex items-center justify-center flex-wrap gap-2 bg-slate-100 p-4 rounded-md">
+                    <span class="font-bold text-xl text-slate-600">三角形面積 = (</span>
+                    <input id="s3a_1" type="number" class="answer-input w-20">
+                    <span class="font-bold text-xl text-slate-600">×</span>
+                    <input id="s3a_2" type="number" class="answer-input w-20">
+                    <span class="font-bold text-xl text-slate-600">) / 2 =</span>
+                    <input id="s3a_3" type="number" class="answer-input w-20">
+                </div>
+                <div class="text-center mt-4">
+                    <button id="check-s3_area-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-6 rounded-lg transition-colors text-lg">檢查答案</button>
+                    <div id="feedback-s3_area" class="feedback-message-container h-12 mt-2"></div>
+                </div>
+            </div>
+
+            <!-- 步驟 4：計算弓形面積 -->
+            <div id="step4_area" class="step-container p-4 sm:p-5 border rounded-lg">
+                <h3 class="font-bold text-xl text-slate-700 mb-2">第 4 步：計算弓形面積 (A - B)</h3>
+                <p class="text-base text-slate-500 mb-4">
+                    最後，將<span class="highlight">扇形面積</span>減去<span class="highlight">三角形面積</span>，即可得到鋪色弓形的面積。
+                </p>
+                <!-- *** FIX: Correct content for step4_area *** -->
+                <div class="flex items-center justify-center flex-wrap gap-2 bg-slate-100 p-4 rounded-md">
+                    <span class="font-bold text-xl text-slate-600">弓形面積 =</span>
+                    <input id="s4a_1" type="number" class="answer-input w-20">
+                    <span class="math-symbol text-xl text-slate-600">π</span>
+                    <span class="math-symbol text-xl text-slate-600">-</span>
+                    <input id="s4a_2" type="number" class="answer-input w-20">
+                </div>
+                <div class="text-center mt-4">
+                    <button id="check-s4_area-btn" class="bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-6 rounded-lg transition-colors text-lg">提交最終答案</button>
+                    <div id="feedback-s4_area" class="feedback-message-container h-12 mt-2"></div>
+                </div>
+                <!-- *** END FIX *** -->
+            </div>
+        </div> <!-- *** FIX: solver-q1-area div ends here *** -->
+
+        <!-- *** FIX: Added missing solver-q2-perimeter container *** -->
+        <!-- 解題路徑 2: 求弓形周長 -->
+        <div id="solver-q2-perimeter" class="space-y-4 step-locked" style="display: none;">
+            
+            <!-- *** FIX: Moved step2_peri here *** -->
+            <!-- 步驟 2：計算弧長 -->
+            <div id="step2_peri" class="step-container p-4 sm:p-5 border rounded-lg">
+                <h3 class="font-bold text-xl text-slate-700 mb-2">第 2 步：計算弧長 (C)</h3>
+                <p class="text-base text-slate-500 mb-4">
+                    弓形周長 = <span class="highlight">弧長</span> + <span class="highlight">弦長</span>。<br>
+                    首先，我們計算弧 AB 的長度。
+                    <br>提示：弧長 = (圓心角 / 360°) × 2 × π × 半徑
+                </p>
+                <div class="flex items-center justify-center flex-wrap gap-2 bg-slate-100 p-4 rounded-md">
+                    <span class="font-bold text-xl text-slate-600">弧長 = (</span>
+                    <input id="s2p_1" type="number" class="answer-input w-20">
+                    <span class="font-bold text-xl text-slate-600">° /</span>
+                    <input id="s2p_2" type="number" class="answer-input w-20">
+                    <span class="font-bold text-xl text-slate-600">°) × 2 × π ×</span>
+                    <input id="s2p_3" type="number" class="answer-input w-20">
+                    <span class="font-bold text-xl text-slate-600">=</span>
+                    <input id="s2p_4" type="number" class="answer-input w-20">
+                    <span class="math-symbol text-xl text-slate-600">π</span>
+                </div>
+                <div class="text-center mt-4">
+                    <button id="check-s2_peri-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-6 rounded-lg transition-colors text-lg">檢查答案</button>
+                    <div id="feedback-s2_peri" class="feedback-message-container h-12 mt-2"></div>
+                </div>
+            </div>
+
+            <!-- *** FIX: Moved step3_peri here *** -->
+            <!-- 步驟 3：計算弦長 -->
+            <div id="step3_peri" class="step-container p-4 sm:p-5 border rounded-lg">
+                <h3 class="font-bold text-xl text-slate-700 mb-2">第 3 步：計算弦長 (D)</h3>
+                <p class="text-base text-slate-500 mb-4">
+                    接著，計算弦 AB 的長度 (直角三角形 OAB 的斜邊)。
+                    <br>提示：使用畢氏定理 a² + b² = c² (弦長² = 半徑² + 半徑²)
+                </p>
+                <div class="flex flex-col items-center justify-center flex-wrap gap-2 bg-slate-100 p-4 rounded-md">
+                    <!-- Line 1: a^2 + b^2 = c + d = e -->
+                    <div class="flex items-center justify-center flex-wrap gap-2">
+                        <span class="font-bold text-xl text-slate-600">弦長² =</span>
+                        <input id="s3p_1" type="number" class="answer-input w-20">
+                        <span class="font-bold text-xl text-slate-600">² +</span>
+                        <input id="s3p_2" type="number" class="answer-input w-20">
+                        <span class="font-bold text-xl text-slate-600">² =</span>
+                        <input id="s3p_3" type="number" class="answer-input w-20">
+                        <span class="font-bold text-xl text-slate-600">+</span>
+                        <input id="s3p_4" type="number" class="answer-input w-20">
+                        <span class="font-bold text-xl text-slate-600">=</span>
+                        <input id="s3p_5" type="number" class="answer-input w-20">
+                    </div>
+                    <!-- Line 2: Final form -->
+                    <div class="flex items-center justify-center flex-wrap gap-2 mt-4">
+                        <span class="font-bold text-xl text-slate-600">弦長 =</span>
+                        <input id="s3p_6" type="number" class="answer-input w-20">
+                        <span class="math-symbol text-xl text-slate-600">√</span>
+                        <input id="s3p_7" type="number" class="answer-input w-20">
+                    </div>
+                </div>
+                <div class="text-center mt-4">
+                    <button id="check-s3_peri-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-6 rounded-lg transition-colors text-lg">檢查答案</button>
+                    <div id="feedback-s3_peri" class="feedback-message-container h-12 mt-2"></div>
+                </div>
+            </div>
+            
+            <!-- *** FIX: Moved step4_peri here *** -->
+            <!-- 步驟 4：計算弓形周長 -->
+            <div id="step4_peri" class="step-container p-4 sm:p-5 border rounded-lg">
+                <h3 class="font-bold text-xl text-slate-700 mb-2">第 4 步：計算弓形周長 (C + D)</h3>
+                <p class="text-base text-slate-500 mb-4">
+                    最後，將<span class="highlight">弧長</span>與<span class="highlight">弦長</span>相加，即可得到鋪色弓形的周長。
+                </p>
+                <div class="flex items-center justify-center flex-wrap gap-2 bg-slate-100 p-4 rounded-md">
+                    <span class="font-bold text-xl text-slate-600">弓形周長 =</span>
+                    <input id="s4p_1" type="number" class="answer-input w-20">
+                    <span class="math-symbol text-xl text-slate-600">π</span>
+                    <span class="math-symbol text-xl text-slate-600">+</span>
+                    <input id="s4p_2" type="number" class="answer-input w-20">
+                    <span class="math-symbol text-xl text-slate-600">√</span>
+                    <input id="s4p_3" type="number" class="answer-input w-20">
+                </div>
+                <div class="text-center mt-4">
+                    <button id="check-s4_peri-btn" class="bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-6 rounded-lg transition-colors text-lg">提交最終答案</button>
+                    <div id="feedback-s4_peri" class="feedback-message-container h-12 mt-2"></div>
+                </div>
+            </div>
+
+        </div> <!-- *** FIX: solver-q2-perimeter div ends here *** -->
+                
+        <!-- 完成訊息 -->
+        <div id="completion-message" class="text-center mt-8 p-6 bg-green-100 border-2 border-green-400 rounded-lg hidden">
+            <h2 class="text-2xl sm:text-3xl font-bold text-green-700">恭喜你，完全答對了！</h2>
+            <p class="mt-2 text-green-600 text-lg">你真是個幾何小高手！繼續加油～</p>
+            <button id="reset-btn" class="mt-4 bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-2 px-6 rounded-lg transition-colors text-lg">再做一次</button>
+        </div>
+
+        <footer class="text-center text-gray-400 text-sm mt-8">
+            © 2025 互動學習
+        </footer>
+    </div>
+        <script>
+        const questions = [
+            { // 第 1 題 (面積)
+                type: 'area',
+                prompt: '如圖，圓O的半徑為 <span class="highlight">2</span> 公分，圓心角∠AOB＝ <span class="highlight">90°</span>，則：<br><strong>(1) 鋪色弓形的面積為多少平方公分？</strong>',
+                answers: {
+                    step1_common: { s1_common_radius: "2", s1_common_angle: "90" },
+                    step2_area: { s2a_1: "90", s2a_2: "360", s2a_3: "2", s2a_4: "1" },
+                    step3_area: { s3a_1: "2", s3a_2: "2", s3a_3: "2" },
+                    step4_area: { s4a_1: "1", s4a_2: "2" }
+                }
+            },
+            { // 第 2 題 (周長)
+                type: 'perimeter',
+                prompt: '如圖，圓O的半徑為 <span class="highlight">2</span> 公分，圓心角∠AOB＝ <span class="highlight">90°</span>，則：<br><strong>(2) 鋪色弓形的周長為多少公分？</strong>',
+                answers: {
+                    step1_common: { s1_common_radius: "2", s1_common_angle: "90" },
+                    step2_peri: { s2p_1: "90", s2p_2: "360", s2p_3: "2", s2p_4: "1" },
+                    step3_peri: { s3p_1: "2", s3p_2: "2", s3p_3: "4", s3p_4: "4", s3p_5: "8", s3p_6: "2", s3p_7: "2" },
+                    step4_peri: { s4p_1: "1", s4p_2: "2", s4p_3: "2" }
+                }
+            },
+            { // 第 3 題 (面積, r=10)
+                type: 'area',
+                prompt: '如圖，圓O的半徑為 <span class="highlight">10</span> 公分，圓心角∠AOB＝ <span class="highlight">90°</span>，則：<br><strong>(1) 鋪色弓形的面積為多少平方公分？</strong>',
+                answers: {
+                    step1_common: { s1_common_radius: "10", s1_common_angle: "90" },
+                    step2_area: { s2a_1: "90", s2a_2: "360", s2a_3: "10", s2a_4: "25" },
+                    step3_area: { s3a_1: "10", s3a_2: "10", s3a_3: "50" },
+                    step4_area: { s4a_1: "25", s4a_2: "50" }
+                }
+            },
+            { // 第 4 題 (周長, r=10)
+                type: 'perimeter',
+                prompt: '如圖，圓O的半徑為 <span class="highlight">10</span> 公分，圓心角∠AOB＝ <span class="highlight">90°</span>，則：<br><strong>(2) 鋪色弓形的周長為多少公分？</strong>',
+                answers: {
+                    step1_common: { s1_common_radius: "10", s1_common_angle: "90" },
+                    step2_peri: { s2p_1: "90", s2p_2: "360", s2p_3: "10", s2p_4: "5" },
+                    step3_peri: { s3p_1: "10", s3p_2: "10", s3p_3: "100", s3p_4: "100", s3p_5: "200", s3p_6: "10", s3p_7: "2" },
+                    step4_peri: { s4p_1: "5", s4p_2: "10", s4p_3: "2" }
+                }
+            }
+        ];
+        let currentQuestionIndex = 0;
+
+        // *** FIX: Declare dom here, but define it inside initialize ***
+        let dom; 
+
+        let soundsReady = false;
+        const correctSound = new Tone.Synth().toDestination();
+        const incorrectSound = new Tone.Synth().toDestination();
+
+        function playCorrectSound() {
+            if (soundsReady) correctSound.triggerAttackRelease("G5", "16n", Tone.now());
+        }
+
+        function playIncorrectSound() {
+            if (soundsReady) incorrectSound.triggerAttackRelease("A2", "8n", Tone.now());
+        }
+
+        function getStepContainer(stepKey) {
+            return document.getElementById('step' + stepKey); // e.g., 'step1_area'
+        }
+
+        function showFeedback(stepKey, message, isCorrect) {
+            // 清除所有回饋訊息
+            document.querySelectorAll('.feedback-message-container').forEach(el => el.innerHTML = '');
+            
+            const feedbackContainer = document.getElementById(`feedback-s${stepKey}`);
+            if (feedbackContainer) {
+                feedbackContainer.innerHTML = `<div class="feedback-message ${isCorrect ? 'feedback-correct' : 'feedback-incorrect'}">${message}</div>`;
+                setTimeout(() => {
+                    if (feedbackContainer.innerHTML.includes(message)) {
+                        feedbackContainer.innerHTML = '';
+                    }
+                }, 3000);
+            }
+        }
+                
+        function setStepState(stepKey, state) {
+            const step = getStepContainer(stepKey);
+            if (!step) return;
+                        
+            step.classList.remove('step-locked', 'step-completed');
+            const inputs = step.querySelectorAll('input');
+            const buttons = step.querySelectorAll('button');
+
+            if (state === 'locked') {
+                step.classList.add('step-locked');
+                inputs.forEach(input => input.disabled = true);
+                buttons.forEach(button => button.disabled = true);
+            } else if (state === 'completed') {
+                step.classList.add('step-completed');
+                inputs.forEach(input => input.disabled = true);
+                buttons.forEach(button => button.disabled = true);
+            } else { // 'active'
+                step.classList.remove('step-locked');
+                inputs.forEach(input => input.disabled = false);
+                buttons.forEach(button => button.disabled = false);
+                const firstInput = step.querySelector('input:not([disabled])');
+                if (firstInput) firstInput.focus();
+            }
+        }
+                
+        function checkStep(stepKey) {
+            const answerKey = `step${stepKey}`;
+            const correctAnswers = questions[currentQuestionIndex].answers[answerKey];
+            let allCorrect = true;
+
+            for (const inputId in correctAnswers) {
+                const inputEl = document.getElementById(inputId);
+                if (!inputEl || inputEl.value.trim() !== correctAnswers[inputId]) {
+                    allCorrect = false;
+                    break;
+                }
+            }
+
+            if (allCorrect) {
+                playCorrectSound();
+                const isLastStep = stepKey.startsWith('4'); // 步驟 4 是最後一步
+                showFeedback(stepKey, isLastStep ? "恭喜完成！" : "太棒了！繼續加油～", true);
+                                
+                setStepState(stepKey, 'completed');
+
+                const currentType = questions[currentQuestionIndex].type;
+                
+                // 定義下一步的解鎖邏輯
+                const nextStepMap = {
+                    area: { '1_common': '2_area', '2_area': '3_area', '3_area': '4_area', '4_area': null },
+                    perimeter: { '1_common': '2_peri', '2_peri': '3_peri', '3_peri': '4_peri', '4_peri': null }
+                };
+                                
+                const nextStepKey = nextStepMap[currentType][stepKey];
+                
+                // *** NEW LOGIC ***
+                if (stepKey === '1_common') {
+                    // 解鎖對應的
+                    if (currentType === 'area') {
+                        dom.solvers.area.classList.remove('step-locked');
+                    } else if (currentType === 'perimeter') {
+                        dom.solvers.perimeter.classList.remove('step-locked');
+                    }
+                }
+                
+                if (nextStepKey) {
+                    setStepState(nextStepKey, 'active');
+                }
+                                
+                if (isLastStep) {
+                    dom.completion.classList.remove('hidden');
+                    dom.completion.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            } else {
+                playIncorrectSound();
+                showFeedback(stepKey, '答案好像不太對喔，再檢查一下！', false);
+            }
+        }
+
+        function resetCurrentQuestion() {
+            dom.completion.classList.add('hidden');
+                        
+            const allSteps = ['1_common', '2_area', '3_area', '4_area', '2_peri', '3_peri', '4_peri'];
+            
+            // 清空所有輸入框並重設樣式
+            allSteps.forEach(key => {
+                const step = getStepContainer(key);
+                if (step) {
+                    step.classList.remove('step-completed');
+                    step.querySelectorAll('input').forEach(input => {
+                        input.value = '';
+                    });
+                }
+            });
+                        
+            // 清除所有回饋
+            document.querySelectorAll('.feedback-message-container').forEach(el => el.innerHTML = '');
+                        
+            // *** NEW: 鎖定兩個
+            dom.solvers.area.classList.add('step-locked');
+            dom.solvers.perimeter.classList.add('step-locked');
+
+            // 鎖定所有步驟
+            allSteps.forEach(key => setStepState(key, 'locked'));
+
+            // 根據目前題型，解鎖第一個步驟
+            setStepState('1_common', 'active');
+            
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+                
+        function loadQuestion(index) {
+            currentQuestionIndex = index;
+            const qd = questions[index];
+            dom.promptText.innerHTML = qd.prompt;
+
+            // 根據題型顯示/隱藏對應的解題步驟
+            if (qd.type === 'area') {
+                dom.solvers.area.style.display = 'block';
+                dom.solvers.perimeter.style.display = 'none';
+            } else if (qd.type === 'perimeter') {
+                dom.solvers.area.style.display = 'none';
+                dom.solvers.perimeter.style.display = 'block';
+            }
+
+            // 更新導覽按鈕的 'active' 狀態
+            document.querySelectorAll('#question-nav .nav-btn').forEach((btn, i) => {
+                btn.classList.toggle('active', i === index);
+            });
+
+            resetCurrentQuestion();
+        }
+
+        function initialize() {
+            
+            // *** FIX: Define dom object *inside* initialize ***
+            // *** ensures DOM is loaded before elements are selected ***
+            dom = {
+                completion: document.getElementById('completion-message'),
+                promptText: document.getElementById('prompt-text'),
+                questionNav: document.getElementById('question-nav'),
+                solvers: {
+                    area: document.getElementById('solver-q1-area'),
+                    perimeter: document.getElementById('solver-q2-perimeter'),
+                }
+            };
+
+            // 產生導覽按鈕
+            // *** FIX: Updated navigation button generation ***
+            const navTitles = [
+                '第 1 題 (面積, r=2)', 
+                '第 2 題 (周長, r=2)',
+                '第 3 題 (面積, r=10)',
+                '第 4 題 (周長, r=10)'
+            ];
+            navTitles.forEach((title, i) => {
+                const btn = document.createElement('button');
+                btn.className = 'nav-btn';
+                btn.innerText = title;
+                btn.onclick = () => loadQuestion(i);
+                dom.questionNav.appendChild(btn);
+            });
+            // *** END FIX ***
+
+            // 綁定 '再做一次' 按鈕
+            document.getElementById('reset-btn').onclick = resetCurrentQuestion;
+
+            // 綁定共用步驟
+            document.getElementById('check-s1_common-btn').onclick = () => checkStep('1_common');
+
+            // 綁定面積路徑的按鈕
+            document.getElementById('check-s2_area-btn').onclick = () => checkStep('2_area');
+            document.getElementById('check-s3_area-btn').onclick = () => checkStep('3_area');
+            document.getElementById('check-s4_area-btn').onclick = () => checkStep('4_area');
+                        
+            // 綁定周長路徑的按鈕
+            document.getElementById('check-s2_peri-btn').onclick = () => checkStep('2_peri');
+            document.getElementById('check-s3_peri-btn').onclick = () => checkStep('3_peri');
+            document.getElementById('check-s4_peri-btn').onclick = () => checkStep('4_peri');
+
+            // 啟動音效
+            const startAudio = async () => {
+                if (!soundsReady && Tone.context.state !== 'running') {
+                    await Tone.start();
+                    soundsReady = true;
+                }
+                document.body.removeEventListener('click', startAudio);
+            };
+            document.body.addEventListener('click', startAudio);
+
+            // 為所有步驟容器添加 'Enter' 鍵監聽
+            document.querySelectorAll('.step-container').forEach(container => {
+                container.addEventListener('keydown', (event) => {
+                    if (event.key === 'Enter') {
+                        const checkButton = container.querySelector('button');
+                        if (checkButton && !checkButton.disabled) {
+                            checkButton.click();
+                        }
+                    }
+                });
+            });
+                        
+            // 載入第一題
+            loadQuestion(0);
+        }
+
+        document.addEventListener('DOMContentLoaded', initialize);
+    </script>
+</body>
+</html>
+
+
+
+
